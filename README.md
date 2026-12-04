@@ -4,7 +4,7 @@
 
 **仅更新屏幕固件和屏幕素材，保留现有键盘主控。** 安装完成并切到 S1 后，动画在键盘屏幕内运行，无需持续打开网页工作台或运行桌面打字猫软件。
 
-[下载 Windows 完整便携包](https://github.com/Toooooooday/rainy75v2-bongocat-screen/releases/download/v4358.1/Rainy75V2-BongoCat-4358-Windows.zip) · [查看发行版](https://github.com/Toooooooday/rainy75v2-bongocat-screen/releases/tag/v4358.1) · [安装与恢复](manual/START-HERE.txt) · [自定义素材](manual/ASSETS.txt)
+[下载 Windows 完整便携包](https://github.com/Toooooooday/rainy75v2-bongocat-screen/releases/download/v4358.1/Rainy75V2-BongoCat-4358-ScreenFix.zip) · [查看发行版](https://github.com/Toooooooday/rainy75v2-bongocat-screen/releases/tag/v4358.1) · [安装与恢复](manual/START-HERE.txt) · [自定义素材](manual/ASSETS.txt)
 
 本次工作台更新修复了进入升级模式后后续按钮无法使用的问题。设备已经在升级模式时，校验固件并勾选确认后可直接连接屏幕升级设备；此前仅进入模式、尚未擦写时，可先点击“退出屏幕升级模式”重启设备。详见 [本次修复说明](FIX-NOTES.txt)。
 
@@ -76,7 +76,7 @@
 
 ## 下载与适用设备
 
-普通用户请选择发行版附件中的 **`Rainy75V2-BongoCat-4358-Windows.zip`**，约 90 MB，内含运行和素材构建所需的便携环境。
+普通用户请选择发行版附件中的 **`Rainy75V2-BongoCat-4358-ScreenFix.zip`**，约 90 MB，内含运行和素材构建所需的便携环境。
 
 GitHub 自动生成的 `Source code (zip)`、`Source code (tar.gz)` 是源码包，约 1.6 MB，不包含完整运行环境。
 
@@ -153,7 +153,7 @@ GitHub 自动生成的 `Source code (zip)`、`Source code (tar.gz)` 是源码包
 
 | 问题 | 处理方法 |
 | --- | --- |
-| 下载只有约 1.6 MB | 下载到了源码包；请到 Releases 选择 Windows.zip 完整附件 |
+| 下载只有约 1.6 MB | 下载到了源码包；请到 Releases 选择 ScreenFix.zip 完整附件 |
 | 双击入口没有正常运行 | 先完整解压 Windows 便携包，确认文件夹内包含 `runtime` |
 | 浏览器无法连接设备 | 使用 Edge 或 Chrome，关闭其他键盘工具，检查数据线和有线模式 |
 | 已进入升级模式，后续按钮不能用 | 使用本次修复版校验固件后直接连接 PID 0x3078；仅进入、未擦写时可先退出升级模式 |
