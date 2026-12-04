@@ -3,30 +3,43 @@ import {AppClient,FlashClient} from './hid.mjs';
 import {crc16,sha256,sum16,validateBuild,validateGif} from './protocol.mjs';
 
 const $=id=>document.getElementById(id);
-const portable=document.body.dataset.install==='portable';
-const screenOnly=portable&&document.body.dataset.screenOnly==='true';
+const portable=true;
+const screenOnly=true;
 const defaultRevision=0x4358;
 const customRevision=0x4359;
 const files={
-  main:['main','rainy75v2-main-cat-064.bin','打字猫键盘主控'],
   screen:['screen','rainy75v2-ips-cat.bin','打字猫屏幕'],
   custom:['custom','rainy75v2-ips-cat.bin','自定义素材屏幕'],
   probe:['probe-screen','rainy75v2-ips-probe.bin','容量查询用屏幕固件'],
-  'restore-main':['restore-main','rainy75v2-main-restore.bin','原厂键盘主控'],
   'restore-screen':['restore-screen','rainy75v2-ips-restore.bin','原厂屏幕'],
 };
 if(screenOnly){
   $('title').textContent='Rainy75 V2 打字猫 4358 · 仅刷屏幕';
-  $('install-notice').textContent='保留现有主控，不按主控版本号限制安装。原包已在原厂主控 0.66 上验证，其他版本待验证。适用屏幕：Rainy75 V2 原装屏幕。';
+  $('install-notice').textContent='仅更新屏幕固件和素材，保留现有键盘主控。适用屏幕：Rainy75 V2 原装屏幕。';
 }
 let plan=null,flash=null,operation=false;
+const resumeKey='rainy75-screen-install-v1';
+function savePlan(){
+  try{sessionStorage.setItem(resumeKey,JSON.stringify({sha256:plan.sha256,
+    hardwareChecked:plan.hardwareChecked,bootRequested:true,time:Date.now()}));}catch{}
+}
+function restorePlan(next){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(resumeKey));
+    if(saved?.sha256===next.sha256&&saved.bootRequested===true&&
+        saved.hardwareChecked===true&&Date.now()-saved.time>=0&&Date.now()-saved.time<1800000)
+      return {...next,hardwareChecked:true,bootRequested:true};
+  }catch{}
+  return next;
+}
+function clearSavedPlan(){try{sessionStorage.removeItem(resumeKey);}catch{}}
 const update=()=>{
   $('prepare').disabled=operation;
   $('inspect').disabled=operation;
   $('target').disabled=operation||!!flash;
   $('enter').disabled=operation||!plan||!!flash;
-  $('iap').disabled=operation||!plan||!!flash||
-    (!plan.bootRequested&&!plan.recovery);
+  $('iap').disabled=operation||!plan||!!flash;
+  $('exit-iap').disabled=operation||!!flash;
   $('flash').disabled=operation||!flash;
   $('upload').disabled=operation;
 };
@@ -75,11 +88,6 @@ const assetErrors={
   20:'找不到 CAT.BIN',
 };
 
-async function supportsRepair(app,version){
-  if(!['0,0,64,0','0,0,64,3'].includes(version.join(',')))return false;
-  try{return await app.queryIps(13)===0x4341;}catch{return false;}
-}
-
 async function selectedTheme(app,m){
   const revision=await app.queryIps(18);
   if(m.themeId===undefined){
@@ -95,24 +103,18 @@ async function selectedTheme(app,m){
 $('inspect').onclick=()=>run(async()=>{
   const app=await AppClient.connect();
   try{
-    const version=screenOnly?await baseline(app.io).catch(()=>null):await baseline(app.io);
+    const version=await baseline(app.io).catch(()=>null);
     let text=version?'设备报告的主控版本 0.'+version[2]+(version[3]?'.'+version[3]:'')+'。':'未读取到主控版本。';
-    const matching=screenOnly||version[2]===64;
-    if(screenOnly)text+=' 本包仅更新屏幕，不按主控版本号限制安装。';
-    else if(!matching)text+=' 此包适用于原厂 0.64。';
+    text+=' 本包仅更新屏幕。';
     try{
       const size=await app.queryIps(14),series=await app.queryIps(15);
       text+='\n屏幕 '+size+' KiB，系列 '+series+'。';
       if(size!==1024||series!==13)text+=' 此屏幕不能刷打字猫版。';
     }catch{
       text+='\n当前屏幕固件没有返回容量。';
-      if(screenOnly){
-        const stock=await stockScreenVersion(app.io).catch(()=>null);
-        text+=stock===2?' 已读取到原厂屏幕 0.02，可以先安装「容量查询用屏幕固件」。':
-          ' 未确认原厂屏幕 0.02，请先核对屏幕版本。';
-      }else if(matching){
-        text+=' 原厂屏幕 0.02 可按说明先装容量查询版。';
-      }
+      const stock=await stockScreenVersion(app.io).catch(()=>null);
+      text+=stock===2?' 已读取到原厂屏幕 0.02，可以先安装「容量查询用屏幕固件」。':
+        ' 未读取到原厂屏幕版本。若已进入升级模式，请在固件区连接屏幕升级设备；没有容量核对记录时先安装容量查询版。';
     }
     try{
       if(await app.queryIps(13)===0x4341){
@@ -155,7 +157,7 @@ $('inspect').onclick=()=>run(async()=>{
       }
     }catch{}
     say(text);
-  }finally{await app.close();}
+  }finally{await app.close().catch(()=>{});}
 });
 
 $('target').onchange=()=>{
@@ -167,23 +169,22 @@ $('target').onchange=()=>{
 $('prepare').onclick=()=>run(async()=>{
   plan=null;
   const which=$('target').value;
-  if(screenOnly&&which.endsWith('main'))throw Error('仅刷屏幕版不允许写入或恢复键盘主控。');
+  if(!Object.hasOwn(files,which))throw Error('仅刷屏幕版不允许写入或恢复键盘主控。');
   const [folder,file,label]=files[which];
   const [bin,m]=await Promise.all([bytes(folder+'/'+file),manifest(folder)]);
   const next=await validateBuild(bin,m);
-  const expected=which.endsWith('main')?'main':'ips';
+  const expected='ips';
   if(next.target!==expected||(['screen','custom'].includes(which))!==(next.variant==='cat-v1'))
     throw Error('固件目标与所选步骤不一致。');
   if(portable&&which==='screen'&&(m.screenRevision!==defaultRevision||m.themeId!==undefined))
     throw Error('默认屏幕固件版本有误，请重新解压 4358 便携包。');
   if(which==='custom'&&(!Number.isInteger(m.themeId)||m.themeId<=0||m.themeId>0xffffffff||m.screenRevision!==customRevision))
     throw Error('自定义主题缺少配套编号。请重新运行素材生成工具。');
-  if((which==='main')&&(m.stockVersion!=='0.64'||m.protocol!=='CAT1'||
-    m.stockSha256!=='31a9eb80752c1f8c94951dd6e2e6776eeb216f47ba58919ca36f6e6d26f0e476'))
-    throw Error('主控映像与 0.64 基线不符。');
-  plan={...next,label,which,recovery:which.startsWith('restore-'),bootRequested:false};
+  plan=restorePlan({...next,label,which,recovery:which.startsWith('restore-'),bootRequested:false});
   $('confirm').checked=false;
-  say('校验通过。'+label+'，'+bin.length+' 字节。');
+  say('校验通过。'+label+'，'+bin.length+' 字节。'+
+    (plan.bootRequested?' 已恢复本次屏幕容量核对记录，可直接连接升级设备。':
+    '正常状态请进入升级模式；已经在升级模式可直接连接屏幕升级设备。'));
 });
 
 $('enter').onclick=()=>run(async()=>{
@@ -191,29 +192,14 @@ $('enter').onclick=()=>run(async()=>{
   if(!$('confirm').checked)throw Error('请勾选已核对机型、版本和恢复包。');
   const app=await AppClient.connect();
   try{
-    const version=screenOnly?null:await baseline(app.io);
-    const repair=document.body.dataset.install==='repair';
-    if(screenOnly){
-      if(plan.target!=='ips')throw Error('仅刷屏幕版不允许写入键盘主控。');
-      if(plan.which==='probe'){
-        const capacity=await app.queryIps(14).catch(()=>null);
-        if(capacity)throw Error('屏幕已能报告容量，请读取设备并核对结果。');
-        if(await stockScreenVersion(app.io).catch(()=>null)!==2)
-          throw Error('未读取到原厂屏幕 0.02，不能安装容量查询版。');
-      }
-    }else if(repair){
-      if(!await supportsRepair(app,version))throw Error('屏幕修复只适用于已安装打字猫初版的 0.64 / 0.64.3 设备。');
-    }else if(portable){
-      const stock=version.join(',')==='0,0,64,0';
-      const recovery=plan.recovery&&version.join(',')==='0,0,64,3';
-      const installed=!stock&&!recovery&&await supportsRepair(app,version);
-      if(!stock&&!installed&&!recovery)throw Error('当前设备的主控基线未匹配。首次安装要求原厂 0.64。');
-      if(installed&&['main','probe'].includes(plan.which))
-        throw Error('设备已经安装打字猫。请选打字猫屏幕、自定义屏幕或恢复选项。');
-      if(plan.which==='main'&&await app.queryIps(13).catch(()=>0)!==0x4341)
-        throw Error('首次安装请先刷打字猫屏幕，再刷主控。');
-    }else if(version.join(',')!=='0,0,64,0')throw Error('设备报告的基线与此包的 0.64 不匹配。');
-    if(plan.variant==='cat-v1'||plan.which==='main'){
+    if(plan.target!=='ips')throw Error('仅刷屏幕版不允许写入键盘主控。');
+    if(plan.which==='probe'){
+      const capacity=await app.queryIps(14).catch(()=>null);
+      if(capacity)throw Error('屏幕已能报告容量，请选择打字猫屏幕并核对结果。');
+      if(await stockScreenVersion(app.io).catch(()=>null)!==2)
+        throw Error('未读取到原厂屏幕 0.02，不能安装容量查询版。');
+    }
+    if(plan.variant==='cat-v1'){
       let capacity,series;
       try{capacity=await app.queryIps(14);series=await app.queryIps(15);}
       catch{throw Error('无法读取屏幕容量。原厂 0.02 屏幕可先装容量查询版，再重新读取。');}
@@ -221,16 +207,29 @@ $('enter').onclick=()=>run(async()=>{
         throw Error('屏幕信息与 Rainy75 V2 原装屏幕不匹配，无法继续安装。');
       plan.hardwareChecked=true;
     }
+    clearSavedPlan();
+    savePlan();
     await app.enterIap(plan.target);
     plan.bootRequested=true;
     say('已请求进入'+plan.label+'的升级模式。设备重新识别后，选择升级设备。');
-  }finally{await app.close();}
+  }finally{await app.close().catch(()=>{});}
 });
 
 $('iap').onclick=()=>run(async()=>{
   if(!plan||!$('confirm').checked)throw Error('请先核对固件并勾选确认。');
+  if(plan.variant&&!plan.hardwareChecked)
+    throw Error('当前没有本次屏幕容量核对记录，尚未擦除。若屏幕已在升级模式，请先选择「容量查询用屏幕固件」，校验、勾选后直接连接 PID 0x3078 并烧录；重启后读取容量，再安装打字猫屏幕。');
   flash=await FlashClient.connect(plan);
   say('已选中'+plan.label+'的升级设备。请保持 USB 连接，准备好后点烧录。');
+});
+
+$('exit-iap').onclick=()=>run(async()=>{
+  const client=await FlashClient.connect({target:'ips',pid:0x3078});
+  try{
+    await client.reboot();
+    clearSavedPlan();plan=null;$('confirm').checked=false;
+    say('已发送屏幕重启指令。若此前仅进入升级模式、未擦除或写入，等待重启后再读取设备；若已擦写失败，请安装原厂屏幕恢复固件。');
+  }finally{await client.io.close().catch(()=>{});}
 });
 
 $('flash').onclick=()=>run(async()=>{
@@ -244,6 +243,7 @@ $('flash').onclick=()=>run(async()=>{
     });
     say(plan.label+'写入和逐字节校验通过。等待设备重启，然后继续下一步。');
     plan=null;$('confirm').checked=false;
+    clearSavedPlan();
   }finally{await client.io.close().catch(()=>{});}
 });
 
@@ -299,7 +299,7 @@ $('upload').onclick=()=>run(async()=>{
         throw Error('素材已传完，设备文件大小不符。请检查存储空间和 USB 连接后重传。');
     }
     say('素材传输完成。切到 GIF 槽位 1；如果已在 S1，切走再切回来。按几次键，再点「读取设备」核对状态。');
-  }finally{await app.close();}
+  }finally{await app.close().catch(()=>{});}
 });
 
 update();

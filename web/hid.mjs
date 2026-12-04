@@ -151,14 +151,22 @@ export class AppClient{
    await this.stock(3,0,0,0,[crc&255,crc>>>8]);ok=true;
   }catch(e){failure=e;throw e;}finally{if(started&&!ok)try{await this.stock(4);}catch{}try{await this.control(5);}catch(e){if(!failure)throw e;failure.cleanupError=e.message;}}
  }
- async enterIap(target){const t=TARGETS[target];if(!t)throw Error('Unknown target');await this.io.send(new Uint8Array(t.boot));await this.close();}
+ async enterIap(target){const t=TARGETS[target];if(!t)throw Error('Unknown target');await this.io.send(new Uint8Array(t.boot));await this.close().catch(()=>{});}
 }
 export class FlashClient{
  constructor(io,plan,{pause=wait}={}){this.io=io;this.plan=plan;this.pause=pause;}
- static async connect(plan){return new FlashClient(await HidIO.choose(plan.pid,64),plan);}
+ static async connect(plan){
+  if(plan?.target!=='ips'||plan.pid!==TARGETS.ips.pid)throw Error('仅刷屏幕版不允许连接键盘主控升级设备');
+  return new FlashClient(await HidIO.choose(plan.pid,64),plan);
+ }
+ async reboot(){
+  if(!validDevice(this.io.device,TARGETS.ips.pid,64))throw Error('屏幕升级设备不匹配');
+  await this.io.send(new Uint8Array([0x83,0]));
+ }
  async ok(p,timeout=5000){const r=await this.io.exchange(p,()=>true,timeout,2);if(r.length<2||r[0]||r[1])throw Error('烧录应答失败：'+r[0]+','+r[1]);}
  async flash(progress=()=>{}){
   const {bytes,base,pid}=this.plan;if(!validDevice(this.io.device,pid,64))throw Error('目标错误，未擦除');
+  if(this.plan.target!=='ips'||pid!==TARGETS.ips.pid||base!==TARGETS.ips.base)throw Error('仅刷屏幕版目标错误，未擦除');
   if(this.plan.variant&&!this.plan.hardwareChecked)throw Error('请先读取并核对屏幕芯片信息，未擦除');
   const erase=new Uint8Array(6);erase[0]=0x81;new DataView(erase.buffer).setUint32(2,base,true);
   progress('擦除',0);

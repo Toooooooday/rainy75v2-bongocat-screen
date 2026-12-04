@@ -4,7 +4,9 @@
 
 **仅更新屏幕固件和屏幕素材，保留现有键盘主控。** 安装完成并切到 S1 后，动画在键盘屏幕内运行，无需持续打开网页工作台或运行桌面打字猫软件。
 
-[下载 Windows 完整便携包](https://github.com/Toooooooday/rainy75v2-bongocat-screen/releases/download/v4358/Rainy75V2-BongoCat-4358-Windows.zip) · [查看发行版](https://github.com/Toooooooday/rainy75v2-bongocat-screen/releases/tag/v4358) · [安装与恢复](manual/START-HERE.txt) · [自定义素材](manual/ASSETS.txt)
+[下载 Windows 完整便携包](https://github.com/Toooooooday/rainy75v2-bongocat-screen/releases/download/v4358.1/Rainy75V2-BongoCat-4358-Windows.zip) · [查看发行版](https://github.com/Toooooooday/rainy75v2-bongocat-screen/releases/tag/v4358.1) · [安装与恢复](manual/START-HERE.txt) · [自定义素材](manual/ASSETS.txt)
+
+本次工作台更新修复了进入升级模式后后续按钮无法使用的问题。设备已经在升级模式时，校验固件并勾选确认后可直接连接屏幕升级设备；此前仅进入模式、尚未擦写时，可先点击“退出屏幕升级模式”重启设备。详见 [本次修复说明](FIX-NOTES.txt)。
 
 ## 动画演示
 
@@ -82,8 +84,7 @@ GitHub 自动生成的 `Source code (zip)`、`Source code (tar.gz)` 是源码包
 | --- | --- |
 | 键盘 | Rainy75 V2 |
 | 适用屏幕 | Rainy75 V2 原装屏幕 |
-| 已验证主控 | 原厂 0.66 |
-| 主控处理 | 保留现有主控；安装工具不按主控版本号拦截 |
+| 主控处理 | 保留现有键盘主控 |
 | 默认屏幕版本 | 4358 |
 | 自定义屏幕版本 | 4359 |
 | 安装连接 | USB 数据线直连键盘本体，并切到有线模式 |
@@ -99,7 +100,7 @@ GitHub 自动生成的 `Source code (zip)`、`Source code (tar.gz)` 是源码包
 3. 在 Edge 或 Chrome 中打开工作台，点击“读取设备”。
 4. 若工作台提示无法读取屏幕容量，并已识别到原厂屏幕固件 0.02，先选择“容量查询用屏幕固件”，按工作台流程安装，再重新读取设备。
 5. 选择“打字猫屏幕 4358”，点击“校验固件”，勾选确认后点击“进入升级模式”。
-6. 按工作台提示选择屏幕升级设备，点击“烧录并校验”，等待完成。
+6. 点击“连接屏幕升级设备”，选择 PID `0x3078`，再点击“烧录并校验”，等待完成。
 7. 选择“默认素材 4358”，勾选覆盖确认，点击“上传并核对素材”。
 8. 在键盘上切到 GIF 槽位 **S1**。已经在 S1 时，先切到其他槽位，再切回 S1。
 9. 点击“读取设备”，确认“屏幕修订 4358”“动画接管已启用”“素材已校验”，再试按几次字母。
@@ -155,6 +156,7 @@ GitHub 自动生成的 `Source code (zip)`、`Source code (tar.gz)` 是源码包
 | 下载只有约 1.6 MB | 下载到了源码包；请到 Releases 选择 Windows.zip 完整附件 |
 | 双击入口没有正常运行 | 先完整解压 Windows 便携包，确认文件夹内包含 `runtime` |
 | 浏览器无法连接设备 | 使用 Edge 或 Chrome，关闭其他键盘工具，检查数据线和有线模式 |
+| 已进入升级模式，后续按钮不能用 | 使用本次修复版校验固件后直接连接 PID 0x3078；仅进入、未擦写时可先退出升级模式 |
 | 屏幕只有静态猫、没有按键响应 | 安装配套屏幕和素材，切走 S1 再切回，读取设备核对接管和校验状态 |
 | 自定义素材不能上传 | 先安装本次生成的自定义屏幕固件，再上传同一套素材 |
 | 想恢复原来的屏幕 | 使用“恢复原厂屏幕 0.02”，再自行上传原 S1 GIF |

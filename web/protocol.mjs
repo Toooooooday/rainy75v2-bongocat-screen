@@ -22,7 +22,7 @@ export function validateGif(bytes){
  if(!['GIF87a','GIF89a'].includes(signature)||bytes.length<13||bytes.length>4*1024*1024||((bytes[6]|bytes[7]<<8)!==320)||((bytes[8]|bytes[9]<<8)!==172))throw Error('请选择 320×172、大小不超过 4MiB 的 GIF');
 }
 export async function sha256(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');}
-export const TARGETS={main:{pid:0x3079,base:0x2000,bytes:294912,boot:[0xbe,0xfc,4,0xed]},ips:{pid:0x3078,base:0x4000,bytes:507904,boot:[0xbe,0xfc,5,0,0xed]}};
+export const TARGETS={ips:{pid:0x3078,base:0x4000,bytes:507904,boot:[0xbe,0xfc,5,0,0xed]}};
 export async function validateBuild(bytes,m){
  const t=TARGETS[m?.target],extended=m?.target==='ips'&&['lyrics-v1','cat-v1'].includes(m.variant);
  if(extended&&(m.requiredFlashKiB!==1024||m.requiredSeries!==13||m.codeStart!==0x08080000||m.imageEnd!==0x08088000||m.iapEraseEnd!==0x080c0000))throw Error('扩展屏幕版芯片容量或地址边界不匹配');
